@@ -40,11 +40,38 @@ curl http://127.0.0.1:8080/api/ping
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/ping` | 连通性测试 |
+| POST | `/api/links` | 创建短链 |
+
+### 创建短链 `POST /api/links`
+
+请求体（`url` 必填，`expiresAt` 可选，不传表示永不过期）：
+
+```json
+{
+  "url": "https://github.com/rb-3240/shortlink",
+  "expiresAt": "2027-01-01T00:00:00"
+}
+```
+
+成功返回 `201`：
+
+```json
+{
+  "shortCode": "j6Iyy5",
+  "shortUrl": "http://127.0.0.1:8080/j6Iyy5",
+  "originalUrl": "https://github.com/rb-3240/shortlink",
+  "createdAt": "2026-12-20T19:34:31",
+  "expiresAt": null
+}
+```
+
+出错返回 `400`，格式为 `{"error": "提示信息"}`，例如 url 为空、不是 `http://` 或 `https://` 开头、过期时间早于当前时间。
 
 ## 进度
 
 - [x] 项目骨架
-- [ ] 创建短链 `POST /api/links`
+- [x] 建表脚本（启动时自动初始化）
+- [x] 创建短链 `POST /api/links`
 - [ ] 短码跳转 `GET /{code}`
 - [ ] 访问统计
 - [ ] 简单页面

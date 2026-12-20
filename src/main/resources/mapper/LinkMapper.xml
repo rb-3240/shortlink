@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rb3240.shortlink.mapper.LinkMapper">
+
+    <!-- 插入短链；useGeneratedKeys 让数据库自增的 id 回填到 Link 对象上 -->
+    <insert id="insert" parameterType="Link" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO link (short_code, original_url, expires_at)
+        VALUES (#{shortCode}, #{originalUrl}, #{expiresAt})
+    </insert>
+
+    <!-- 按短码查询；下划线字段名会自动映射到驼峰属性（map-underscore-to-camel-case=true） -->
+    <select id="findByShortCode" resultType="Link">
+        SELECT id, short_code, original_url, click_count, created_at, expires_at
+        FROM link
+        WHERE short_code = #{shortCode}
+    </select>
+
+</mapper>
