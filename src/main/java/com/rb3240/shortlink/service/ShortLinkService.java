@@ -1,6 +1,8 @@
 package com.rb3240.shortlink.service;
 
 import com.rb3240.shortlink.dto.CreateLinkResponse;
+import com.rb3240.shortlink.exception.LinkExpiredException;
+import com.rb3240.shortlink.exception.LinkNotFoundException;
 import com.rb3240.shortlink.mapper.LinkMapper;
 import com.rb3240.shortlink.model.Link;
 import org.springframework.dao.DuplicateKeyException;
@@ -52,6 +54,21 @@ public class ShortLinkService {
             return CreateLinkResponse.from(saved, baseUrl);
         }
         throw new IllegalStateException("短码生成失败，请稍后重试");
+    }
+
+    /**
+     * 根据短码找到原始网址，用于跳转。
+     * 查不到抛 LinkNotFoundException，已过期抛 LinkExpiredException。
+     */
+    public String resolve(String shortCode) {
+        Link link = linkMapper.findByShortCode(shortCode);
+        if (link == null) {
+            throw new LinkNotFoundException(shortCode);
+        }
+        if (link.getExpiresAt() != null && link.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new LinkExpiredException(shortCode);
+        }
+        return link.getOriginalUrl();
     }
 
     /** 校验网址：必须以 http:// 或 https:// 开头，且能解析成合法 URI */

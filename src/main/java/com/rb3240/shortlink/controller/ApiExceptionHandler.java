@@ -1,5 +1,7 @@
 package com.rb3240.shortlink.controller;
 
+import com.rb3240.shortlink.exception.LinkExpiredException;
+import com.rb3240.shortlink.exception.LinkNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -32,5 +34,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalState(IllegalStateException e) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", e.getMessage()));
+    }
+
+    /** 短码不存在 */
+    @ExceptionHandler(LinkNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNotFound(LinkNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+    }
+
+    /** 短链已过期 */
+    @ExceptionHandler(LinkExpiredException.class)
+    public ResponseEntity<Map<String, String>> handleExpired(LinkExpiredException e) {
+        return ResponseEntity.status(HttpStatus.GONE).body(Map.of("error", e.getMessage()));
     }
 }
