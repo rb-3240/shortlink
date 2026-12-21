@@ -7,8 +7,46 @@
 - Java 25 / Spring Boot 4.1.4
 - MyBatis + MySQL 8
 - Maven
+- Docker Compose（一键启动应用 + 数据库）
 
-## 运行
+## Docker Compose 一键启动（推荐）
+
+不用在本机装 MySQL，也不用装 JDK，只要有 Docker 就能跑。
+
+1. 复制环境变量模板，填上你想给数据库 root 设置的密码（`.env` 已被 `.gitignore` 忽略，不会提交）：
+
+```bash
+cp .env.example .env
+# 编辑 .env：DB_PASSWORD=你的密码
+```
+
+2. 构建并启动：
+
+```bash
+docker compose up -d --build
+```
+
+3. 等两个容器都变为 healthy / running 后访问：
+
+- 页面：<http://127.0.0.1:8080/>
+- 数据库：`127.0.0.1:3307`（容器内是 3306，宿主机映射到 3307，避免和本机已有 MySQL 冲突）
+
+4. 常用命令：
+
+```bash
+docker compose ps          # 查看容器状态
+docker compose logs -f app # 查看应用日志
+docker compose down        # 停止并删除容器（数据卷保留，数据不丢）
+docker compose down -v     # 连同数据卷一起删（数据清空，慎用）
+```
+
+说明：
+
+- 应用镜像用**多阶段构建**：第一阶段用 `maven` 镜像编译打包，第二阶段只把生成的 jar 拷进 `eclipse-temurin:25-jre` 镜像，最终镜像不含 Maven 和源码包。
+- 数据库用 `mysqladmin ping` 做健康检查，应用配置了 `depends_on: condition: service_healthy`，数据库真正可用后应用才启动。
+- 数据存在命名卷 `mysql-data` 中，重启、重建容器数据都在。
+
+## 运行（本机直接跑）
 
 1. 准备一个 MySQL 数据库（默认库名 `shortlink`）：
 
@@ -99,3 +137,4 @@ curl http://127.0.0.1:8080/api/ping
 - [x] 短码跳转 `GET /{code}`
 - [x] 访问统计
 - [x] 简单页面
+- [x] Docker Compose 一键启动

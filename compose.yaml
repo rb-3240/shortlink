@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: shortlink-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?请先设置 DB_PASSWORD，可写在 .env 文件里}
+      MYSQL_DATABASE: shortlink
+      TZ: Asia/Shanghai
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 用 -h 127.0.0.1 走 TCP 探测：初始化阶段的临时服务只监听 socket，
+      # 这样能确保 "真正对外服务的 mysqld" 起来后才算健康，避免 app 抢先连接被拒
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  app:
+    build: .
+    container_name: shortlink-app
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: shortlink
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?请先设置 DB_PASSWORD，可写在 .env 文件里}
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

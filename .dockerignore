@@ -1,0 +1,11 @@
+.git
+.gitignore
+target/
+.mvn/
+mvnw
+mvnw.cmd
+HELP.md
+.env
+.idea/
+.vscode/
+*.md
