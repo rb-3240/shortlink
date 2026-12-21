@@ -87,6 +87,10 @@ curl http://127.0.0.1:8080/api/ping
 | `link` | 短链主表：短码、原始网址、点击次数、创建时间、过期时间 |
 | `link_click` | 访问明细表：哪条短链、什么时候被访问 |
 
+## 页面
+
+启动服务后，浏览器打开 <http://127.0.0.1:8080/> 即可使用：输入长网址点「生成短链」，页面会用 `fetch` 调用 `POST /api/links` 并把返回的短链显示出来。页面文件是 `src/main/resources/static/index.html`，放在这个目录下的 `index.html` 会被 Spring Boot 自动当作首页返回，不需要额外配置。
+
 ## 进度
 
 - [x] 项目骨架
@@ -94,4 +98,4 @@ curl http://127.0.0.1:8080/api/ping
 - [x] 创建短链 `POST /api/links`
 - [x] 短码跳转 `GET /{code}`
 - [x] 访问统计
-- [ ] 简单页面
+- [x] 简单页面

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短链生成器</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: #f4f6fb;
+            font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+            color: #1f2937;
+        }
+        .card {
+            width: 100%;
+            max-width: 560px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(31, 41, 55, .12);
+            padding: 36px 32px;
+        }
+        h1 { margin: 0 0 6px; font-size: 22px; }
+        .sub { margin: 0 0 26px; font-size: 13px; color: #6b7280; }
+        form { display: flex; gap: 10px; }
+        input[type="text"] {
+            flex: 1;
+            min-width: 0;
+            padding: 12px 14px;
+            font-size: 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        input[type="text"]:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+        }
+        button {
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            background: #2563eb;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background .15s;
+        }
+        button:hover { background: #1d4ed8; }
+        button:disabled { background: #93c5fd; cursor: not-allowed; }
+        .message { margin-top: 18px; font-size: 14px; min-height: 20px; }
+        .message.error { color: #dc2626; }
+        .result {
+            display: none;
+            margin-top: 18px;
+            padding: 16px;
+            background: #f0f7ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+        }
+        .result.show { display: block; }
+        .result .label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+        .result a {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2563eb;
+            word-break: break-all;
+            text-decoration: none;
+        }
+        .result a:hover { text-decoration: underline; }
+        .result .original { margin-top: 10px; font-size: 12px; color: #6b7280; word-break: break-all; }
+        .copy-btn {
+            margin-top: 12px;
+            padding: 6px 12px;
+            font-size: 12px;
+            background: #fff;
+            color: #2563eb;
+            border: 1px solid #93c5fd;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .copy-btn:hover { background: #eff6ff; }
+        .history { margin-top: 28px; }
+        .history h2 { font-size: 13px; color: #6b7280; font-weight: 600; margin: 0 0 8px; }
+        .history ul { list-style: none; margin: 0; padding: 0; }
+        .history li {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 0;
+            border-top: 1px solid #eef2f7;
+            font-size: 13px;
+        }
+        .history li a { color: #2563eb; text-decoration: none; word-break: break-all; }
+        .history li a:hover { text-decoration: underline; }
+        .history .orig { color: #9ca3af; font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .empty { color: #9ca3af; font-size: 13px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>短链生成器</h1>
+    <p class="sub">把长网址变成一条短链接</p>
+
+    <form id="form">
+        <input id="url" type="text" placeholder="粘贴长网址，如 https://github.com/rb-3240/shortlink" autocomplete="off">
+        <button id="submit" type="submit">生成短链</button>
+    </form>
+
+    <div class="message" id="message"></div>
+
+    <div class="result" id="result">
+        <div class="label">你的短链接</div>
+        <a id="shortUrl" target="_blank" rel="noopener"></a>
+        <div class="original" id="originalUrl"></div>
+        <button class="copy-btn" id="copyBtn" type="button">复制短链</button>
+    </div>
+
+    <div class="history">
+        <h2>最近生成</h2>
+        <ul id="historyList"></ul>
+        <p class="empty" id="emptyHistory">还没有记录</p>
+    </div>
+</div>
+
+<script>
+    const form = document.getElementById('form');
+    const urlInput = document.getElementById('url');
+    const submitBtn = document.getElementById('submit');
+    const message = document.getElementById('message');
+    const resultBox = document.getElementById('result');
+    const shortUrlEl = document.getElementById('shortUrl');
+    const originalUrlEl = document.getElementById('originalUrl');
+    const copyBtn = document.getElementById('copyBtn');
+    const historyList = document.getElementById('historyList');
+    const emptyHistory = document.getElementById('emptyHistory');
+
+    let currentShortUrl = '';
+    let history = JSON.parse(localStorage.getItem('shortlink_history') || '[]');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const url = urlInput.value.trim();
+        message.textContent = '';
+        message.className = 'message';
+        resultBox.className = 'result';
+
+        if (!url) {
+            showError('请输入网址');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = '生成中...';
+        try {
+            const res = await fetch('/api/links', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+            const data = await res.json();          // 后端出错时也是 JSON: {"error": "..."}
+            if (!res.ok) {
+                showError(data.error || '生成失败，请稍后重试');
+                return;
+            }
+            showResult(data);
+            saveHistory(data);
+            urlInput.value = '';
+        } catch (err) {
+            showError('请求失败，请确认服务已启动');
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '生成短链';
+        }
+    });
+
+    function showError(text) {
+        message.textContent = text;
+        message.className = 'message error';
+    }
+
+    function showResult(data) {
+        currentShortUrl = data.shortUrl;
+        shortUrlEl.href = data.shortUrl;
+        shortUrlEl.textContent = data.shortUrl;
+        originalUrlEl.textContent = '原网址：' + data.originalUrl;
+        resultBox.className = 'result show';
+    }
+
+    copyBtn.addEventListener('click', async () => {
+        if (!currentShortUrl) return;
+        try {
+            await navigator.clipboard.writeText(currentShortUrl);
+            copyBtn.textContent = '已复制';
+        } catch (e) {
+            // 部分浏览器在非安全上下文下不支持 clipboard API，退回到选中文本
+            const range = document.createRange();
+            range.selectNodeContents(shortUrlEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            copyBtn.textContent = '已选中，请按 Ctrl+C';
+        }
+        setTimeout(() => { copyBtn.textContent = '复制短链'; }, 1500);
+    });
+
+    function saveHistory(data) {
+        history.unshift({ shortUrl: data.shortUrl, originalUrl: data.originalUrl });
+        history = history.slice(0, 5);
+        localStorage.setItem('shortlink_history', JSON.stringify(history));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        historyList.innerHTML = '';
+        if (history.length === 0) {
+            emptyHistory.style.display = 'block';
+            return;
+        }
+        emptyHistory.style.display = 'none';
+        history.forEach(item => {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
+            a.href = item.shortUrl;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = item.shortUrl;
+            const orig = document.createElement('span');
+            orig.className = 'orig';
+            orig.textContent = item.originalUrl;
+            li.appendChild(a);
+            li.appendChild(orig);
+            historyList.appendChild(li);
+        });
+    }
+
+    renderHistory();
+</script>
+</body>
+</html>
