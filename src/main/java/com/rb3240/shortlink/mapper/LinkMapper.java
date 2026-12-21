@@ -20,4 +20,6 @@ public interface LinkMapper {
      * 按短码查记录，查不到返回 null。
      */
     Link findByShortCode(@Param("shortCode") String shortCode);
+    int incrementClickCount(@Param("id") Long id);
+    int insertClick(@Param("linkId") Long linkId);
 }

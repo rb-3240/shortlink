@@ -15,4 +15,14 @@
         WHERE short_code = #{shortCode}
     </select>
 
+    <update id="incrementClickCount" >
+        UPDATE link
+        SET click_count = click_count + 1
+        WHERE id = #{id}
+    </update>
+
+    <insert id="insertClick">
+    INSERT INTO link_click (link_id) VALUES (#{linkId})
+    </insert>
+
 </mapper>

@@ -7,7 +7,7 @@ import com.rb3240.shortlink.mapper.LinkMapper;
 import com.rb3240.shortlink.model.Link;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-
+import org.springframework.transaction.annotation.Transactional;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -60,6 +60,7 @@ public class ShortLinkService {
      * 根据短码找到原始网址，用于跳转。
      * 查不到抛 LinkNotFoundException，已过期抛 LinkExpiredException。
      */
+    @Transactional
     public String resolve(String shortCode) {
         Link link = linkMapper.findByShortCode(shortCode);
         if (link == null) {
@@ -68,6 +69,8 @@ public class ShortLinkService {
         if (link.getExpiresAt() != null && link.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new LinkExpiredException(shortCode);
         }
+        linkMapper.incrementClickCount(link.getId());
+        linkMapper.insertClick(link.getId());
         return link.getOriginalUrl();
     }
 
