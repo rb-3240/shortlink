@@ -19,6 +19,17 @@ services:
       retries: 20
       start_period: 30s
 
+  redis:
+    image: redis:7-alpine
+    container_name: shortlink-redis
+    ports:
+      - "6380:6379"   # 宿主机用 6380，避开本机已有的 redis（占用 6379）
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   app:
     build: .
     container_name: shortlink-app
@@ -28,11 +39,15 @@ services:
       DB_NAME: shortlink
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:?请先设置 DB_PASSWORD，可写在 .env 文件里}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       TZ: Asia/Shanghai
     ports:
       - "8080:8080"
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:

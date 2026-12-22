@@ -6,8 +6,9 @@
 
 - Java 25 / Spring Boot 4.1.4
 - MyBatis + MySQL 8
+- Redis 7（跳转结果缓存）
 - Maven
-- Docker Compose（一键启动应用 + 数据库）
+- Docker Compose（一键启动应用 + 数据库 + 缓存）
 
 ## Docker Compose 一键启动（推荐）
 
@@ -26,10 +27,11 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-3. 等两个容器都变为 healthy / running 后访问：
+3. 等三个容器都变为 healthy / running 后访问：
 
 - 页面：<http://127.0.0.1:8080/>
 - 数据库：`127.0.0.1:3307`（容器内是 3306，宿主机映射到 3307，避免和本机已有 MySQL 冲突）
+- 缓存：`127.0.0.1:6380`（容器内是 6379，宿主机映射到 6380，避开本机已有 Redis）
 
 4. 常用命令：
 
@@ -133,6 +135,13 @@ curl http://127.0.0.1:8080/api/ping
 
 **访问统计的一致性**：跳转时「`click_count + 1`」和「向 `link_click` 插一条明细」放在同一个事务里（`@Transactional` 加在 Service 入口方法），任何一步失败整体回滚，不会出现「加了计数没明细」。计数写成 SQL 里的 `click_count = click_count + 1` 让数据库自己加，而不是先查出来再写回，避免并发时丢更新。
 
+**Redis 缓存跳转**：跳转时先查 Redis（key 为 `short:code:{短码}`，value 为 `id|原始网址`），命中就直接返回原网址，省掉一次数据库查询；未命中再查 MySQL 并把结果写回 Redis。要点：
+
+- **TTL 取「1 小时」与「链接剩余有效期」中的较小值**，保证缓存不会比链接活得久，否则链接过期后仍会被缓存放行。
+- **缓存只承担「读」，不承担「计数」**：命中缓存后仍执行 `click_count + 1` 和明细插入，访问统计始终准确落库。
+- **缓存故障不影响跳转**：Redis 读写异常被捕获后直接退回查数据库；同时把连接/命令超时调到 500ms，避免 Redis 挂掉时请求卡住。实测停掉 Redis 容器，跳转仍返回 302（约 1s 内降级到数据库），恢复后命中缓存约 15ms。
+- 未对「不存在的短码」写空值缓存，防缓存穿透（布隆过滤器/空值缓存）留作后续优化。
+
 ## 页面
 
 启动服务后，浏览器打开 <http://127.0.0.1:8080/> 即可使用：输入长网址点「生成短链」，页面会用 `fetch` 调用 `POST /api/links` 并把返回的短链显示出来。页面文件是 `src/main/resources/static/index.html`，放在这个目录下的 `index.html` 会被 Spring Boot 自动当作首页返回，不需要额外配置。
@@ -150,3 +159,4 @@ curl http://127.0.0.1:8080/api/ping
 - [x] 访问统计
 - [x] 简单页面
 - [x] Docker Compose 一键启动
+- [x] Redis 缓存跳转（含故障降级）
